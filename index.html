@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mansikkamato</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            berry: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              200: '#fecdd3',
+              300: '#fda4af',
+              400: '#fb7185',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+              800: '#9f1239',
+              900: '#881337',
+            },
+            cream: '#fff7ed',
+          },
+          fontFamily: {
+            display: ['Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+    canvas {
+      touch-action: none;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(244, 63, 94, 0.3); }
+      50% { box-shadow: 0 0 40px rgba(244, 63, 94, 0.6); }
+    }
+    @keyframes coupon-shine {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    .float-anim { animation: float 3s ease-in-out infinite; }
+    .pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    .coupon-shine {
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      background-size: 200% 100%;
+      animation: coupon-shine 3s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-berry-50 via-cream to-berry-100 flex flex-col items-center justify-center p-4 select-none">
+
+  <!-- Score bar (visible during play) -->
+  <div id="scoreBar" class="hidden w-full max-w-md mb-3">
+    <div class="bg-white/80 backdrop-blur rounded-2xl px-5 py-3 flex items-center justify-between shadow-md border border-berry-200">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">🍓</span>
+        <span class="font-display text-berry-800 text-lg font-bold">Mansikkamato</span>
+      </div>
+      <div class="text-right">
+        <p class="text-xs text-berry-400 uppercase tracking-wider">Pisteet</p>
+        <p id="scoreDisplay" class="text-2xl font-bold text-berry-600">0</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game canvas wrapper -->
+  <div id="gameWrapper" class="relative w-full max-w-md">
+    <canvas id="gameCanvas" class="w-full rounded-2xl shadow-xl border-4 border-berry-300 bg-berry-50"></canvas>
+
+    <!-- Start screen overlay -->
+    <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-berry-900/85 to-berry-700/90 rounded-2xl p-6 text-center">
+      <div class="float-anim mb-2 text-6xl">🍓</div>
+      <h1 class="font-display text-4xl sm:text-5xl font-bold text-white mb-1 drop-shadow-lg">Mansikkamato</h1>
+      <p class="text-berry-200 text-sm mb-6">Ravintolan suosikkipeli</p>
+
+      <button id="startBtn"
+        class="pulse-glow bg-white text-berry-700 font-bold text-lg px-8 py-3 rounded-full hover:bg-berry-50 active:scale-95 transition-transform shadow-lg mb-6">
+        Aloita peli
+      </button>
+
+      <div class="bg-white/10 backdrop-blur rounded-xl p-4 text-left max-w-xs w-full">
+        <p class="text-berry-100 text-sm font-semibold mb-2">📋 Ohjeet</p>
+        <ul class="text-berry-200 text-xs space-y-1.5">
+          <li>🕹️ Ohjaa matoa nuolinäppäimillä</li>
+          <li>👆 Tai pyyhkäise kosketusnäytöllä</li>
+          <li>🍓 Syö mansikoita ja kerää pisteitä</li>
+          <li>⚠️ Älä törmää seiniin tai itseesi!</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Game over overlay -->
+    <div id="gameOverScreen" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-berry-900/90 rounded-2xl p-4 overflow-y-auto">
+      <p class="text-berry-200 text-sm mb-1">Peli ohi!</p>
+      <p class="text-white font-bold text-xl mb-4">Pisteet: <span id="finalScore">0</span></p>
+
+      <!-- Coupon -->
+      <div class="relative w-full max-w-xs mb-5 overflow-hidden rounded-2xl shadow-2xl">
+        <div class="coupon-shine absolute inset-0 z-10 pointer-events-none"></div>
+        <div class="bg-gradient-to-br from-white to-berry-50 border-4 border-dashed border-berry-400 p-5 relative">
+          <!-- Coupon notches -->
+          <div class="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-berry-900/90 rounded-full"></div>
+          <div class="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-berry-900/90 rounded-full"></div>
+
+          <p class="text-berry-400 text-xs uppercase tracking-widest font-semibold mb-1">Alennuskuponki</p>
+          <p class="font-display text-4xl font-bold text-berry-600 mb-1">-10%</p>
+          <p class="text-berry-800 font-semibold text-sm mb-3">Mansikkamato-jäätelöannoksesta!</p>
+
+          <div class="border-t border-dashed border-berry-300 pt-3 mb-3">
+            <p id="couponDateTime" class="text-berry-500 text-xs font-mono"></p>
+          </div>
+
+          <p class="text-berry-700 text-xs font-medium bg-berry-100 rounded-lg px-3 py-2">
+            📱 Näytä tämä ruutu kassalla
+          </p>
+        </div>
+      </div>
+
+      <button id="restartBtn"
+        class="bg-berry-500 hover:bg-berry-400 text-white font-bold px-8 py-3 rounded-full active:scale-95 transition-all shadow-lg">
+        Pelaa uudelleen
+      </button>
+    </div>
+  </div>
+
+  <p class="mt-4 text-berry-400 text-xs text-center">Mansikkamato Ravintola © 2026</p>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const startScreen = document.getElementById('startScreen');
+      const gameOverScreen = document.getElementById('gameOverScreen');
+      const scoreBar = document.getElementById('scoreBar');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const finalScore = document.getElementById('finalScore');
+      const couponDateTime = document.getElementById('couponDateTime');
+      const startBtn = document.getElementById('startBtn');
+      const restartBtn = document.getElementById('restartBtn');
+
+      const GRID = 20;
+      let cellSize, cols, rows;
+      let snake, direction, nextDirection, food, score, gameLoop, speed;
+      let state = 'start'; // start | playing | gameover
+
+      function resizeCanvas() {
+        const wrapper = document.getElementById('gameWrapper');
+        const size = Math.min(wrapper.clientWidth, 420);
+        canvas.width = size;
+        canvas.height = size;
+        cellSize = size / GRID;
+        cols = GRID;
+        rows = GRID;
+      }
+
+      function initGame() {
+        const mid = Math.floor(GRID / 2);
+        snake = [
+          { x: mid, y: mid },
+          { x: mid - 1, y: mid },
+          { x: mid - 2, y: mid },
+        ];
+        direction = { x: 1, y: 0 };
+        nextDirection = { x: 1, y: 0 };
+        score = 0;
+        speed = 140;
+        scoreDisplay.textContent = '0';
+        spawnFood();
+      }
+
+      function spawnFood() {
+        let pos;
+        do {
+          pos = {
+            x: Math.floor(Math.random() * cols),
+            y: Math.floor(Math.random() * rows),
+          };
+        } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+        food = pos;
+      }
+
+      function drawBackground() {
+        ctx.fillStyle = '#fff1f2';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle grid
+        ctx.strokeStyle = '#fecdd3';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i <= GRID; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * cellSize, 0);
+          ctx.lineTo(i * cellSize, canvas.height);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, i * cellSize);
+          ctx.lineTo(canvas.width, i * cellSize);
+          ctx.stroke();
+        }
+      }
+
+      function drawStrawberry(x, y) {
+        const cx = x * cellSize + cellSize / 2;
+        const cy = y * cellSize + cellSize / 2;
+        const r = cellSize * 0.38;
+
+        // Body
+        ctx.beginPath();
+        ctx.arc(cx, cy + r * 0.1, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#e11d48';
+        ctx.fill();
+
+        // Highlight
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.25, cy - r * 0.1, r * 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fill();
+
+        // Seeds
+        ctx.fillStyle = '#fbbf24';
+        for (let i = 0; i < 5; i++) {
+          const angle = (i / 5) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(angle) * r * 0.45, cy + Math.sin(angle) * r * 0.35 + r * 0.05, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Leaves
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.3, cy - r * 0.7);
+        ctx.lineTo(cx, cy - r * 1.1);
+        ctx.lineTo(cx + r * 0.3, cy - r * 0.7);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawSnake() {
+        snake.forEach((seg, i) => {
+          const x = seg.x * cellSize;
+          const y = seg.y * cellSize;
+          const pad = 1.5;
+          const radius = cellSize * 0.3;
+
+          const t = i / snake.length;
+          const r = Math.round(244 - t * 60);
+          const g = Math.round(63 + t * 40);
+          const b = Math.round(94 + t * 20);
+
+          ctx.beginPath();
+          ctx.roundRect(x + pad, y + pad, cellSize - pad * 2, cellSize - pad * 2, radius);
+          ctx.fillStyle = i === 0 ? '#be123c' : `rgb(${r},${g},${b})`;
+          ctx.fill();
+
+          if (i === 0) {
+            // Eyes
+            const ex = direction.x !== 0 ? direction.x * 3 : 0;
+            const ey = direction.y !== 0 ? direction.y * 3 : 0;
+            const cx = x + cellSize / 2 + ex;
+            const cy = y + cellSize / 2 + ey;
+
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(cx - 3, cy - 2, 3, 0, Math.PI * 2);
+            ctx.arc(cx + 3, cy - 2, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.arc(cx - 3 + ex * 0.5, cy - 2 + ey * 0.5, 1.5, 0, Math.PI * 2);
+            ctx.arc(cx + 3 + ex * 0.5, cy - 2 + ey * 0.5, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+
+      function draw() {
+        drawBackground();
+        drawStrawberry(food.x, food.y);
+        drawSnake();
+      }
+
+      function update() {
+        direction = { ...nextDirection };
+        const head = {
+          x: snake[0].x + direction.x,
+          y: snake[0].y + direction.y,
+        };
+
+        // Wall collision
+        if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows) {
+          endGame();
+          return;
+        }
+
+        // Self collision
+        if (snake.some(s => s.x === head.x && s.y === head.y)) {
+          endGame();
+          return;
+        }
+
+        snake.unshift(head);
+
+        if (head.x === food.x && head.y === food.y) {
+          score++;
+          scoreDisplay.textContent = score;
+          spawnFood();
+          if (speed > 70) speed -= 3;
+          clearInterval(gameLoop);
+          gameLoop = setInterval(tick, speed);
+        } else {
+          snake.pop();
+        }
+
+        draw();
+      }
+
+      function tick() {
+        update();
+      }
+
+      function startGame() {
+        resizeCanvas();
+        initGame();
+        state = 'playing';
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        scoreBar.classList.remove('hidden');
+        draw();
+        clearInterval(gameLoop);
+        gameLoop = setInterval(tick, speed);
+      }
+
+      function endGame() {
+        state = 'gameover';
+        clearInterval(gameLoop);
+        finalScore.textContent = score;
+        couponDateTime.textContent = formatDateTime(new Date());
+        gameOverScreen.classList.remove('hidden');
+      }
+
+      function formatDateTime(date) {
+        return date.toLocaleString('fi-FI', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+      }
+
+      function setDirection(x, y) {
+        if (state !== 'playing') return;
+        // Prevent reversing
+        if (x === -direction.x && y === -direction.y) return;
+        nextDirection = { x, y };
+      }
+
+      // Keyboard controls
+      document.addEventListener('keydown', (e) => {
+        const keyMap = {
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+        };
+        if (keyMap[e.key]) {
+          e.preventDefault();
+          setDirection(...keyMap[e.key]);
+        }
+      });
+
+      // Touch swipe controls
+      let touchStartX = 0;
+      let touchStartY = 0;
+      const SWIPE_THRESHOLD = 30;
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+
+        if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          setDirection(dx > 0 ? 1 : -1, 0);
+        } else {
+          setDirection(0, dy > 0 ? 1 : -1);
+        }
+      }, { passive: false });
+
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+
+      window.addEventListener('resize', () => {
+        if (state === 'playing') {
+          resizeCanvas();
+          draw();
+        }
+      });
+
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
