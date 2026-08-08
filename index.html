@@ -32,12 +32,12 @@
     };
   </script>
   <style>
-    body {
-      touch-action: manipulation;
+    body.scroll-locked {
       overscroll-behavior: none;
     }
-    canvas {
+    #gameContainer.play-touch-active {
       touch-action: none;
+      overscroll-behavior: none;
     }
     @keyframes float {
       0%, 100% { transform: translateY(0); }
@@ -67,93 +67,104 @@
 </head>
 <body class="min-h-screen bg-gradient-to-br from-berry-50 via-cream to-berry-100 flex flex-col items-center justify-center p-4 select-none">
 
-  <!-- Score bar (visible during play) -->
-  <div id="scoreBar" class="hidden w-full max-w-md mb-3">
-    <div class="bg-white/80 backdrop-blur rounded-2xl px-5 py-3 flex items-center justify-between shadow-md border border-berry-200">
-      <div class="flex items-center gap-2">
-        <span class="text-2xl">🍓</span>
-        <span class="font-display text-berry-800 text-lg font-bold">Mansikkamato</span>
-      </div>
-      <div class="text-right">
-        <p class="text-xs text-berry-400 uppercase tracking-wider">Pisteet</p>
-        <p id="scoreDisplay" class="text-2xl font-bold text-berry-600">0</p>
-      </div>
-    </div>
-  </div>
+  <div id="gameContainer" class="w-full max-w-md flex flex-col">
 
-  <!-- Game canvas wrapper -->
-  <div id="gameWrapper" class="relative w-full max-w-md">
-    <canvas id="gameCanvas" class="w-full rounded-2xl shadow-xl border-4 border-berry-300 bg-berry-50"></canvas>
-
-    <!-- Ready overlay – peli odottaa ensimmäistä syötettä -->
-    <div id="readyOverlay" class="hidden absolute inset-0 flex items-center justify-center bg-berry-900/60 rounded-2xl p-6">
-      <p class="ready-pulse text-white text-center font-semibold text-base sm:text-lg leading-relaxed drop-shadow-lg">
-        Pyyhkäise sormella tai paina nuolinäppäintä aloittaaksesi
-      </p>
-    </div>
-
-    <!-- Start screen overlay -->
-    <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-berry-900/85 to-berry-700/90 rounded-2xl p-6 text-center">
-      <div class="float-anim mb-2 text-6xl">🍓</div>
-      <h1 class="font-display text-4xl sm:text-5xl font-bold text-white mb-1 drop-shadow-lg">Mansikkamato</h1>
-      <p class="text-berry-200 text-sm mb-6">Ravintolan suosikkipeli</p>
-
-      <button id="startBtn"
-        class="pulse-glow bg-white text-berry-700 font-bold text-lg px-8 py-3 rounded-full hover:bg-berry-50 active:scale-95 transition-transform shadow-lg mb-6">
-        Aloita peli
-      </button>
-
-      <div class="bg-white/10 backdrop-blur rounded-xl p-4 text-left max-w-xs w-full">
-        <p class="text-berry-100 text-sm font-semibold mb-2">📋 Ohjeet</p>
-        <ul class="text-berry-200 text-xs space-y-1.5">
-          <li>🕹️ Ohjaa matoa nuolinäppäimillä</li>
-          <li>👆 Tai pyyhkäise kosketusnäytöllä</li>
-          <li>🍓 Syö mansikoita ja kerää pisteitä</li>
-          <li>⚠️ Älä törmää seiniin tai itseesi!</li>
-          <li>🎟️ 10+ pistettä = alennuskuponki!</li>
-        </ul>
+    <!-- Score bar -->
+    <div id="scoreBar" class="hidden w-full mb-3">
+      <div id="scoreBarInner" class="bg-white/80 backdrop-blur rounded-2xl px-5 py-3 flex items-center justify-between shadow-md border border-berry-200 transition-all">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🍓</span>
+          <span class="font-display text-berry-800 text-lg font-bold">Mansikkamato</span>
+        </div>
+        <div id="scoreSection" class="text-right">
+          <p id="scoreLabel" class="text-xs text-berry-400 uppercase tracking-wider">Pisteet</p>
+          <p id="scoreDisplay" class="text-2xl font-bold text-berry-600 transition-all">0</p>
+        </div>
       </div>
     </div>
 
-    <!-- Game over overlay -->
-    <div id="gameOverScreen" class="hidden absolute inset-0 flex flex-col items-center justify-start bg-berry-900/92 rounded-2xl p-4 overflow-y-auto">
-      <p class="text-berry-200 text-sm mt-2 mb-1">Peli ohi!</p>
-      <p class="text-white font-bold text-xl mb-3">Pisteet: <span id="finalScore">0</span></p>
+    <!-- Game canvas wrapper -->
+    <div id="gameWrapper" class="relative w-full">
+      <canvas id="gameCanvas" class="w-full rounded-2xl shadow-xl border-4 border-berry-300 bg-berry-50"></canvas>
 
-      <!-- No coupon message -->
-      <div id="noCouponMsg" class="hidden w-full max-w-xs mb-4 bg-berry-800/60 border border-berry-600 rounded-xl p-4 text-center">
-        <p class="text-berry-100 text-sm leading-relaxed">
-          Pääse ainakin 10 pisteeseen saadaksesi alennuskupongin! Yritä uudelleen.
+      <!-- Ready overlay -->
+      <div id="readyOverlay" class="hidden absolute inset-0 flex items-center justify-center bg-berry-900/60 rounded-2xl p-6">
+        <p class="ready-pulse text-white text-center font-semibold text-base sm:text-lg leading-relaxed drop-shadow-lg">
+          Pyyhkäise sormella tai paina nuolinäppäintä aloittaaksesi
         </p>
       </div>
 
-      <!-- Coupon -->
-      <div id="couponBlock" class="hidden relative w-full max-w-xs mb-4 overflow-hidden rounded-2xl shadow-2xl">
-        <div class="coupon-shine absolute inset-0 z-10 pointer-events-none"></div>
-        <div class="bg-gradient-to-br from-white to-berry-50 border-4 border-dashed border-berry-400 p-5 relative">
-          <div class="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-berry-900/90 rounded-full"></div>
-          <div class="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-berry-900/90 rounded-full"></div>
+      <!-- Start screen overlay -->
+      <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-berry-900/85 to-berry-700/90 rounded-2xl p-4 sm:p-6 text-center overflow-y-auto">
+        <div class="float-anim mb-2 text-6xl">🍓</div>
+        <h1 class="font-display text-4xl sm:text-5xl font-bold text-white mb-1 drop-shadow-lg">Mansikkamato</h1>
+        <p class="text-berry-200 text-sm mb-6">Ravintolan suosikkipeli</p>
 
-          <p class="text-berry-400 text-xs uppercase tracking-widest font-semibold mb-1">Alennuskuponki</p>
-          <p id="couponPercent" class="font-display text-4xl font-bold text-berry-600 mb-1">-10%</p>
-          <p class="text-berry-800 font-semibold text-sm mb-3">Mansikkamato-jäätelöannoksesta!</p>
+        <button id="startBtn"
+          class="pulse-glow touch-manipulation bg-white text-berry-700 font-bold text-lg px-8 py-3 rounded-full hover:bg-berry-50 active:scale-95 transition-transform shadow-lg mb-4 sm:mb-6">
+          Aloita peli
+        </button>
 
-          <div class="border-t border-dashed border-berry-300 pt-3 mb-3">
-            <p id="couponDateTime" class="text-berry-500 text-xs font-mono"></p>
-          </div>
-
-          <p class="text-berry-700 text-xs font-medium bg-berry-100 rounded-lg px-3 py-2">
-            📱 Näytä tämä ruutu kassalla
-          </p>
+        <div class="bg-white/10 backdrop-blur rounded-xl p-4 sm:p-5 text-left max-w-xs w-full overflow-hidden">
+          <p class="text-berry-100 text-xs sm:text-sm font-semibold mb-2">📋 Ohjeet</p>
+          <ul class="text-berry-200 text-xs sm:text-sm leading-relaxed space-y-1.5">
+            <li>🕹️ Ohjaa matoa nuolinäppäimillä</li>
+            <li>👆 Tai pyyhkäise kosketusnäytöllä</li>
+            <li>🍓 Syö mansikoita ja kerää pisteitä</li>
+            <li>⚠️ Älä törmää seiniin tai itseesi!</li>
+            <li>🎟️ 10+ pistettä = alennuskuponki!</li>
+          </ul>
         </div>
       </div>
 
-      <!-- Leaderboard input -->
-      <div class="w-full max-w-xs mb-4 bg-white/10 backdrop-blur rounded-xl p-4">
-        <label for="nicknameInput" class="block text-berry-100 text-xs font-semibold mb-2">
+      <!-- Game over overlay – kuponki + uudelleen-nappi -->
+      <div id="gameOverOverlay" class="hidden absolute inset-0 flex flex-col justify-center items-center bg-berry-900/55 rounded-2xl p-4 overflow-y-auto gap-4">
+        <div id="noCouponMsg" class="hidden w-full max-w-xs bg-white/95 backdrop-blur rounded-xl p-4 text-center shadow-lg">
+          <p class="text-berry-700 text-sm leading-relaxed">
+            Pääse ainakin 10 pisteeseen saadaksesi alennuskupongin! Yritä uudelleen.
+          </p>
+        </div>
+
+        <div id="couponBlock" class="hidden relative w-full max-w-xs overflow-hidden rounded-xl shadow-lg">
+          <div class="coupon-shine absolute inset-0 z-10 pointer-events-none"></div>
+          <div class="bg-gradient-to-br from-white to-berry-50 border-4 border-dashed border-berry-400 p-4 relative">
+            <div class="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-berry-900/55 rounded-full"></div>
+            <div class="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-berry-900/55 rounded-full"></div>
+
+            <p class="text-berry-400 text-xs uppercase tracking-widest font-semibold mb-1">Alennuskuponki</p>
+            <p id="couponPercent" class="font-display text-4xl font-bold text-berry-600 mb-1">-10%</p>
+            <p class="text-berry-800 font-semibold text-sm mb-3">Mansikkamato-jäätelöannoksesta!</p>
+
+            <div class="border-t border-dashed border-berry-300 pt-3 mb-3">
+              <p id="couponDateTime" class="text-berry-500 text-xs font-mono"></p>
+            </div>
+
+            <p class="text-berry-700 text-xs font-medium bg-berry-100 rounded-lg px-3 py-2">
+              📱 Näytä tämä ruutu kassalla
+            </p>
+          </div>
+        </div>
+
+        <button id="restartBtn"
+          class="bg-berry-500 hover:bg-berry-400 text-white font-bold px-8 py-3 rounded-full active:scale-95 transition-all shadow-lg">
+          Pelaa uudelleen
+        </button>
+      </div>
+    </div>
+
+    <!-- Kosketusohjausalue pelikentän alapuolella -->
+    <div id="touchControlZone" class="hidden w-full mt-3 py-10 rounded-2xl bg-berry-100/70 border-2 border-dashed border-berry-300 flex items-center justify-center">
+      <p class="text-berry-500 text-xs sm:text-sm text-center px-4 leading-relaxed">
+        👆 Pyyhkäise täältä ohjataksesi matoa
+      </p>
+    </div>
+
+    <!-- Tuloslista-kortti – pelikentän alapuolella -->
+    <div id="leaderboardCard" class="hidden w-full mt-3 bg-white/90 backdrop-blur rounded-2xl shadow-md border border-berry-200 p-4">
+        <label for="nicknameInput" class="block text-berry-600 text-xs font-semibold mb-2">
           Jätä nimimerkki tuloslistalle
         </label>
-        <div class="flex gap-2">
+        <div class="flex gap-2 mb-3">
           <input id="nicknameInput" type="text" maxlength="20" placeholder="Nimimerkki"
             class="flex-1 rounded-lg px-3 py-2 text-sm text-berry-900 bg-white border border-berry-200 focus:outline-none focus:ring-2 focus:ring-berry-400">
           <button id="saveScoreBtn"
@@ -161,25 +172,16 @@
             Tallenna
           </button>
         </div>
-        <p id="saveFeedback" class="hidden text-green-300 text-xs mt-2 text-center"></p>
-      </div>
+        <p id="saveFeedback" class="hidden text-green-600 text-xs mb-3 text-center"></p>
 
-      <!-- Top 5 leaderboard -->
-      <div class="w-full max-w-xs mb-4 bg-white/10 backdrop-blur rounded-xl p-4">
-        <p class="text-berry-100 text-xs font-semibold mb-2 uppercase tracking-wider">🏆 Top 5</p>
-        <ol id="leaderboardList" class="text-berry-200 text-xs space-y-1">
+        <p class="text-berry-600 text-xs font-semibold mb-2 uppercase tracking-wider">🏆 Top 5</p>
+        <ol id="leaderboardList" class="text-berry-700 text-xs space-y-1">
           <li class="text-berry-400 italic">Ei vielä tuloksia</li>
         </ol>
-      </div>
-
-      <button id="restartBtn"
-        class="bg-berry-500 hover:bg-berry-400 text-white font-bold px-8 py-3 rounded-full active:scale-95 transition-all shadow-lg mb-3">
-        Pelaa uudelleen
-      </button>
     </div>
   </div>
 
-  <p class="mt-4 text-berry-400 text-xs text-center">Mansikkamato Ravintola © 2026</p>
+  <p class="mt-4 text-berry-400 text-xs text-center">Toranda / Ravintola Magasin © 2026</p>
 
   <script>
     (function () {
@@ -187,10 +189,12 @@
       const ctx = canvas.getContext('2d');
       const startScreen = document.getElementById('startScreen');
       const readyOverlay = document.getElementById('readyOverlay');
-      const gameOverScreen = document.getElementById('gameOverScreen');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const leaderboardCard = document.getElementById('leaderboardCard');
       const scoreBar = document.getElementById('scoreBar');
+      const scoreBarInner = document.getElementById('scoreBarInner');
+      const scoreLabel = document.getElementById('scoreLabel');
       const scoreDisplay = document.getElementById('scoreDisplay');
-      const finalScore = document.getElementById('finalScore');
       const noCouponMsg = document.getElementById('noCouponMsg');
       const couponBlock = document.getElementById('couponBlock');
       const couponPercent = document.getElementById('couponPercent');
@@ -199,6 +203,8 @@
       const saveScoreBtn = document.getElementById('saveScoreBtn');
       const saveFeedback = document.getElementById('saveFeedback');
       const leaderboardList = document.getElementById('leaderboardList');
+      const gameContainer = document.getElementById('gameContainer');
+      const touchControlZone = document.getElementById('touchControlZone');
       const startBtn = document.getElementById('startBtn');
       const restartBtn = document.getElementById('restartBtn');
 
@@ -215,6 +221,7 @@
 
       let cellSize, cols, rows;
       let snake, direction, nextDirection, food, score, gameLoop, speed;
+      let savedThisGame = false;
       let state = 'start'; // start | ready | playing | gameover
 
       function resizeCanvas() {
@@ -384,15 +391,58 @@
         update();
       }
 
+      function setScoreBarPlaying() {
+        scoreLabel.textContent = 'Pisteet';
+        scoreLabel.className = 'text-xs text-berry-400 uppercase tracking-wider';
+        scoreDisplay.className = 'text-2xl font-bold text-berry-600 transition-all';
+        scoreBarInner.className = 'bg-white/80 backdrop-blur rounded-2xl px-5 py-3 flex items-center justify-between shadow-md border border-berry-200 transition-all';
+      }
+
+      function setScoreBarGameOver() {
+        scoreLabel.textContent = 'Peli ohi!';
+        scoreLabel.className = 'text-xs text-berry-500 font-semibold';
+        scoreDisplay.className = 'text-5xl font-bold text-berry-600 leading-none transition-all';
+        scoreBarInner.className = 'bg-white/90 backdrop-blur rounded-2xl px-5 py-4 flex items-center justify-between shadow-md border border-berry-300 transition-all';
+      }
+
+      function updateInteractionMode() {
+        const playActive = state === 'playing' || state === 'ready';
+        document.body.classList.toggle('scroll-locked', playActive);
+        gameContainer.classList.toggle('play-touch-active', playActive);
+        touchControlZone.classList.toggle('hidden', !playActive);
+      }
+
+      function resetSaveForm() {
+        savedThisGame = false;
+        nicknameInput.value = '';
+        nicknameInput.disabled = false;
+        saveScoreBtn.disabled = false;
+        nicknameInput.classList.remove('opacity-50', 'cursor-not-allowed');
+        saveScoreBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        saveFeedback.classList.add('hidden');
+      }
+
+      function disableSaveForm() {
+        savedThisGame = true;
+        nicknameInput.disabled = true;
+        saveScoreBtn.disabled = true;
+        nicknameInput.classList.add('opacity-50', 'cursor-not-allowed');
+        saveScoreBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      }
+
       function prepareGame() {
         resizeCanvas();
         initGame();
         state = 'ready';
         startScreen.classList.add('hidden');
-        gameOverScreen.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        leaderboardCard.classList.add('hidden');
         readyOverlay.classList.remove('hidden');
         scoreBar.classList.remove('hidden');
+        setScoreBarPlaying();
+        resetSaveForm();
         clearInterval(gameLoop);
+        updateInteractionMode();
         draw();
       }
 
@@ -404,6 +454,7 @@
         direction = { x, y };
         clearInterval(gameLoop);
         gameLoop = setInterval(tick, speed);
+        updateInteractionMode();
       }
 
       function getDiscount(score) {
@@ -416,9 +467,9 @@
       function endGame() {
         state = 'gameover';
         clearInterval(gameLoop);
-        finalScore.textContent = score;
-        saveFeedback.classList.add('hidden');
-        nicknameInput.value = '';
+        scoreDisplay.textContent = score;
+        resetSaveForm();
+        setScoreBarGameOver();
 
         const discount = getDiscount(score);
         if (discount > 0) {
@@ -432,7 +483,9 @@
         }
 
         renderLeaderboard();
-        gameOverScreen.classList.remove('hidden');
+        gameOverOverlay.classList.remove('hidden');
+        leaderboardCard.classList.remove('hidden');
+        updateInteractionMode();
       }
 
       function formatDateTime(date) {
@@ -471,7 +524,13 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
       }
 
+      function getRank(scores, entryDate) {
+        return scores.findIndex(s => s.date === entryDate) + 1;
+      }
+
       function saveScore() {
+        if (savedThisGame) return;
+
         const name = sanitizeNickname(nicknameInput.value);
         const entry = {
           name,
@@ -479,29 +538,33 @@
           date: new Date().toISOString(),
         };
 
-        let scores = loadScores();
+        const scores = loadScores();
         scores.push(entry);
         scores.sort((a, b) => b.score - a.score || new Date(a.date) - new Date(b.date));
-        scores = scores.slice(0, 5);
         saveScores(scores);
 
-        saveFeedback.textContent = `Tallennettu: ${name} (${score} p.)`;
+        const rank = getRank(scores, entry.date);
+        const total = scores.length;
+
+        saveFeedback.textContent = `Tallennettu! Sijoituksesi: ${rank}. sija! (${rank} / ${total})`;
         saveFeedback.classList.remove('hidden');
+        disableSaveForm();
         renderLeaderboard();
       }
 
       function renderLeaderboard() {
         const scores = loadScores();
-        if (scores.length === 0) {
+        const topFive = scores.slice(0, 5);
+        if (topFive.length === 0) {
           leaderboardList.innerHTML = '<li class="text-berry-400 italic">Ei vielä tuloksia</li>';
           return;
         }
 
-        leaderboardList.innerHTML = scores.map((entry, i) => {
+        leaderboardList.innerHTML = topFive.map((entry, i) => {
           const date = new Date(entry.date).toLocaleDateString('fi-FI');
           return `<li class="flex justify-between gap-2">
             <span>${i + 1}. ${escapeHtml(entry.name)}</span>
-            <span class="font-bold text-white">${entry.score} p.</span>
+            <span class="font-bold text-berry-800">${entry.score} p.</span>
             <span class="text-berry-400">${date}</span>
           </li>`;
         }).join('');
@@ -540,14 +603,31 @@
       let touchStartX = 0;
       let touchStartY = 0;
 
-      canvas.addEventListener('touchstart', (e) => {
+      function isPlayTouchActive() {
+        return state === 'playing' || state === 'ready';
+      }
+
+      function shouldHandlePlayTouch(e) {
+        if (!isPlayTouchActive()) return false;
+        if (e.target.closest('button, input, textarea, a, label')) return false;
+        return true;
+      }
+
+      function handleTouchStart(e) {
+        if (!shouldHandlePlayTouch(e)) return;
         e.preventDefault();
         const touch = e.touches[0];
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
-      }, { passive: false });
+      }
 
-      canvas.addEventListener('touchend', (e) => {
+      function handleTouchMove(e) {
+        if (!isPlayTouchActive()) return;
+        e.preventDefault();
+      }
+
+      function handleTouchEnd(e) {
+        if (!shouldHandlePlayTouch(e)) return;
         e.preventDefault();
         const touch = e.changedTouches[0];
         const dx = touch.clientX - touchStartX;
@@ -560,14 +640,37 @@
         } else {
           setDirection(0, dy > 0 ? 1 : -1);
         }
+      }
+
+      gameContainer.addEventListener('touchstart', handleTouchStart, { passive: false });
+      gameContainer.addEventListener('touchmove', handleTouchMove, { passive: false });
+      gameContainer.addEventListener('touchend', handleTouchEnd, { passive: false });
+
+      document.addEventListener('touchmove', (e) => {
+        if (isPlayTouchActive()) e.preventDefault();
       }, { passive: false });
 
-      startBtn.addEventListener('click', prepareGame);
+      function bindInstantTap(element, callback) {
+        let lastTap = 0;
+        const run = (e) => {
+          const now = Date.now();
+          if (now - lastTap < 400) return;
+          lastTap = now;
+          callback(e);
+        };
+        element.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          run(e);
+        }, { passive: false });
+        element.addEventListener('click', run);
+      }
+
+      bindInstantTap(startBtn, prepareGame);
       restartBtn.addEventListener('click', prepareGame);
       saveScoreBtn.addEventListener('click', saveScore);
 
       nicknameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') saveScore();
+        if (e.key === 'Enter' && !savedThisGame) saveScore();
       });
 
       window.addEventListener('resize', () => {
@@ -579,6 +682,7 @@
 
       resizeCanvas();
       renderLeaderboard();
+      updateInteractionMode();
     })();
   </script>
 </body>
